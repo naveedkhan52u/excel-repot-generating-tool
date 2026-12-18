@@ -175,7 +175,7 @@
       $('fileName').textContent=file.name; $('fileMeta').textContent=`${(file.size/1024).toFixed(1)} KB · ${workbook.SheetNames.length} worksheet(s)`; $('fileInfo').classList.add('show'); $('dropZone').style.display='none';
       $('workspace').classList.add('show'); $('emptyState').classList.add('hidden'); setEnabled(['sheetSelect','resetSelection','selectAll'],true); $('workspaceSubtitle').textContent=file.name;
       document.querySelectorAll('.step').forEach((el,i)=>el.classList.toggle('active',i<3)); toast('File loaded successfully.');
-    }catch(err){console.error(err);toast('Could not parse this workbook. Check that it is a valid Excel or CSV file.');}};
+    }catch(err){console.error('ShopSheet upload error:',err);const detail=err&&err.message?err.message:String(err);toast('Upload error: '+detail);}};
     reader.readAsArrayBuffer(file);
   }
   function populateSheetSelect(){ $('sheetSelect').innerHTML=workbook.SheetNames.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join(''); $('sheetSelect').value=activeSheet; $('sheetCount').textContent=`${workbook.SheetNames.length} found`; }
