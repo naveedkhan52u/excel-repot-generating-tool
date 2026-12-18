@@ -67,8 +67,23 @@
     if (typeof value === 'string' && $('trimValues').checked) return value.trim();
     return value;
   };
+  function detectEncryptedColumn(index){
+    const values=sourceRows.map(row=>String(row[index]??'').trim()).filter(Boolean);
+    if(!values.length)return 'empty';
+    const sample=values.slice(0,Math.min(values.length,80));
+    const looksEncoded=value=>{
+      if(value.length<32)return false;
+      if(/^eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(value))return true;
+      if(/^[A-Fa-f0-9]{32,}$/.test(value))return true;
+      if(!/^[A-Za-z0-9+/=_-]+$/.test(value))return false;
+      const unique=new Set(value).size;
+      return value.length>=40 && unique>=18 && /[A-Za-z]/.test(value) && /[0-9]/.test(value);
+    };
+    const encodedCount=sample.filter(looksEncoded).length;
+    return encodedCount===sample.length && sample.length>0 ? 'encrypted' : '';
+  }
   const getOutput = () => {
-    const chosen = selections.filter(s=>s.checked);
+    const chosen = selections.filter(s=>s.checked && !s.autoExcluded);
     let rows = sourceRows.map(row => chosen.map(s=>cleanCell(row[s.index])));
     if ($('removeEmpty').checked) rows = rows.filter(row=>row.some(v=>v!=='' && v!==null && v!==undefined));
     if ($('removeDuplicates').checked) {
@@ -81,8 +96,10 @@
     selections.forEach((s,pos)=>{
       if(!s.original.toLowerCase().includes(q) && !s.rename.toLowerCase().includes(q)) return;
       const item=document.createElement('div'); item.className='col-item';
-      item.innerHTML=`<input type="checkbox" ${s.checked?'checked':''} aria-label="Select ${esc(s.original)}"><span class="col-name" title="${esc(s.original)}">${esc(s.original)}</span><input class="rename" value="${esc(s.rename)}" aria-label="Output heading" title="Rename output column"><button class="btn btn-light" style="padding:4px 7px" title="Move up" ${pos===0?'disabled':''}>↑</button><button class="btn btn-light" style="padding:4px 7px" title="Move down" ${pos===selections.length-1?'disabled':''}>↓</button>`;
-      const [check,,rename,up,down]=item.children;
+      const reason=s.autoExcluded==='empty'?'Auto-removed: no data':s.autoExcluded==='encrypted'?'Auto-removed: encrypted-looking values':'';
+      item.innerHTML=`<input type="checkbox" ${s.checked?'checked':''} ${s.autoExcluded?'disabled':''} aria-label="Select ${esc(s.original)}"><span class="col-name" title="${esc(s.original)}">${esc(s.original)}</span><small title="${esc(reason)}">${reason?'Auto-removed':''}</small><input class="rename" value="${esc(s.rename)}" aria-label="Output heading" title="Rename output column"><button class="btn btn-light" style="padding:4px 7px" title="Move up" ${pos===0?'disabled':''}>↑</button><button class="btn btn-light" style="padding:4px 7px" title="Move down" ${pos===selections.length-1?'disabled':''}>↓</button>`;
+      if(s.autoExcluded)item.style.opacity='.55';
+      const [check,, ,rename,up,down]=item.children;
       check.addEventListener('change',()=>{s.checked=check.checked;renderPreview();renderColumns();});
       rename.addEventListener('input',()=>{s.rename=rename.value;renderPreview();});
       up.addEventListener('click',()=>{if(pos>0){[selections[pos-1],selections[pos]]=[selections[pos],selections[pos-1]];renderColumns();renderPreview();}});
@@ -101,7 +118,7 @@
     $('previewFoot').textContent=chosen.length?`Preview limited to first 100 rows. Download includes all ${rows.length.toLocaleString()} output rows.`:'Choose one or more columns.';
     $('totalFoot').textContent=`${chosen.length} columns selected`;
     $('downloadBtn').disabled=!chosen.length; $('saveTemplate').disabled=!chosen.length;
-    const notice=[]; if(!chosen.length)notice.push('Select at least one column before downloading.'); if(rows.length<sourceRows.length)notice.push(`${(sourceRows.length-rows.length).toLocaleString()} rows will be excluded by your cleanup settings.`);
+    const autoRemoved=selections.filter(s=>s.autoExcluded).length; const notice=[]; if(autoRemoved)notice.push(`${autoRemoved} column(s) automatically excluded because they are completely empty or contain only encrypted-looking values.`); if(!chosen.length)notice.push('Select at least one column before downloading.'); if(rows.length<sourceRows.length)notice.push(`${(sourceRows.length-rows.length).toLocaleString()} rows will be excluded by your cleanup settings.`);
     $('warningNotice').textContent=notice.join(' '); $('warningNotice').classList.toggle('show',notice.length>0);
   }
   function activateFile(file){
@@ -124,7 +141,7 @@
     if(!matrix.length){headers=[];sourceRows=[];selections=[];renderColumns();renderPreview();toast('This worksheet is empty.');return;}
     let headerRow=matrix[0]||[]; headers=headerRow.map((h,i)=>String(h??'').trim()||`Column ${i+1}`);
     sourceRows=matrix.slice(1).filter(row=>row.some(v=>v!==''&&v!==null&&v!==undefined)).map(row=>headers.map((_,i)=>row[i]??''));
-    selections=headers.map((h,i)=>({index:i,original:h,rename:h,checked:true}));
+    selections=headers.map((h,i)=>{const autoExcluded=detectEncryptedColumn(i);return {index:i,original:h,rename:h,checked:true,autoExcluded};});
     renderColumns();renderPreview(); $('workspaceSubtitle').textContent=`${fileName} · ${name}`; $('sheetSelect').value=name;
   }
   function removeCurrentFile(){workbook=null;sourceRows=[];headers=[];selections=[];fileName='';$('fileInput').value='';$('fileInfo').classList.remove('show');$('dropZone').style.display='block';$('workspace').classList.remove('show');$('emptyState').classList.remove('hidden');$('workspaceSubtitle').textContent='Upload a file to begin';$('sheetSelect').innerHTML='<option>Upload a workbook first</option>';setEnabled(['sheetSelect','resetSelection','selectAll','downloadBtn','saveTemplate','loadTemplate'],false);$('downloadBtn').disabled=true;$('saveTemplate').disabled=true;$('loadTemplate').disabled=!Object.keys(getTemplates()).length;document.querySelectorAll('.step').forEach((el,i)=>el.classList.toggle('active',i===0));}
@@ -134,8 +151,8 @@
   ['dragenter','dragover'].forEach(ev=>$('dropZone').addEventListener(ev,e=>{e.preventDefault();$('dropZone').classList.add('drag')})); ['dragleave','drop'].forEach(ev=>$('dropZone').addEventListener(ev,e=>{e.preventDefault();$('dropZone').classList.remove('drag')})); $('dropZone').addEventListener('drop',e=>activateFile(e.dataTransfer.files[0]));
   $('sheetSelect').addEventListener('change',e=>loadSheet(e.target.value)); $('searchColumns').addEventListener('click',renderColumns); $('columnSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();renderColumns();}}); $('columnSearch').addEventListener('input',renderColumns);
   ['removeEmpty','removeDuplicates','trimValues'].forEach(id=>$(id).addEventListener('change',renderPreview));
-  $('selectAll').addEventListener('click',()=>{const all=selections.every(s=>s.checked);selections.forEach(s=>s.checked=!all);$('selectAll').textContent=all?'Select all':'Deselect all';renderColumns();renderPreview();});
-  $('resetSelection').addEventListener('click',()=>{selections.forEach(s=>{s.checked=true;s.rename=s.original});renderColumns();renderPreview();toast('Column selection reset.');});
+  $('selectAll').addEventListener('click',()=>{const selectable=selections.filter(s=>!s.autoExcluded);const all=selectable.every(s=>s.checked);selectable.forEach(s=>s.checked=!all);$('selectAll').textContent=all?'Select all':'Deselect all';renderColumns();renderPreview();});
+  $('resetSelection').addEventListener('click',()=>{selections.forEach(s=>{s.checked=!s.autoExcluded;s.rename=s.original});renderColumns();renderPreview();toast('Column selection reset. Auto-removed columns stay excluded.');});
   $('saveTemplate').addEventListener('click',()=>{const name=$('templateName').value.trim();if(!name){toast('Enter a template name first.');$('templateName').focus();return;}const t=getTemplates();t[name]={columns:selections.map(s=>({original:s.original,checked:s.checked,rename:s.rename})),removeEmpty:$('removeEmpty').checked,removeDuplicates:$('removeDuplicates').checked,trimValues:$('trimValues').checked};localStorage.setItem('shopsheet_templates',JSON.stringify(t));refreshTemplates();$('templateSelect').value=name;toast('Template saved on this device.');});
   $('loadTemplate').addEventListener('click',()=>{const name=$('templateSelect').value,t=getTemplates()[name];if(!t)return;const byName=new Map(t.columns.map(c=>[c.original,c]));selections=selections.map(s=>({...s,...(byName.get(s.original)||{checked:false,rename:s.original})}));selections.sort((a,b)=>{const ai=t.columns.findIndex(c=>c.original===a.original),bi=t.columns.findIndex(c=>c.original===b.original);return (ai<0?999:ai)-(bi<0?999:bi)});$('removeEmpty').checked=t.removeEmpty;$('removeDuplicates').checked=t.removeDuplicates;$('trimValues').checked=t.trimValues;renderColumns();renderPreview();toast('Template applied. Unmatched source columns remain unchecked.');});
   $('downloadBtn').addEventListener('click',async()=>{const {chosen,rows}=getOutput();if(!chosen.length){toast('Select at least one column.');return;}if(!window.ExcelJS){toast('Excel formatting library did not load. Refresh and try again.');return;}try{$('downloadBtn').disabled=true;$('downloadBtn').textContent='Preparing...';const outWb=new ExcelJS.Workbook();const sheet=outWb.addWorksheet('Cleaned Data');const headings=chosen.map(s=>s.rename.trim()||s.original);sheet.addRow(headings);rows.forEach(row=>sheet.addRow(row));sheet.columns=chosen.map((s,i)=>({key:String(i),width:Math.min(35,Math.max(12,(headings[i]||'').length+3))}));const thinBorder={top:{style:'thin',color:{argb:'FFD5DCE5'}},left:{style:'thin',color:{argb:'FFD5DCE5'}},bottom:{style:'thin',color:{argb:'FFD5DCE5'}},right:{style:'thin',color:{argb:'FFD5DCE5'}}};sheet.eachRow((row,rowNumber)=>{row.eachCell({includeEmpty:true},cell=>{cell.border=thinBorder;if(rowNumber===1){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF16845B'}};cell.font={bold:true,color:{argb:'FFFFFFFF'}};cell.alignment={vertical:'middle',horizontal:'left',wrapText:true};}else{cell.alignment={vertical:'middle'};}});});sheet.getRow(1).height=24;sheet.views=[{state:'frozen',ySplit:1}];const buffer=await outWb.xlsx.writeBuffer();const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob);const link=document.createElement('a');const base=fileName.replace(/\\.[^.]+$/,'').replace(/[^a-z0-9-_]+/gi,'_');link.href=url;link.download=`${base}_cleaned.xlsx`;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);toast('Formatted Excel file downloaded.');}catch(err){console.error(err);toast('Could not generate the Excel file.');}finally{$('downloadBtn').disabled=false;$('downloadBtn').textContent='↓ Download Excel';}});
