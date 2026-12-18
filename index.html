@@ -96,7 +96,7 @@
     if(!wrap||!list)return;
     $('encryptedCount').textContent=flagged.length;
     if(!flagged.length){wrap.classList.remove('show');list.innerHTML='<div class="muted">No encrypted or masked columns detected.</div>';return;}
-    wrap.classList.add('show');
+    // Keep the review panel closed unless the user explicitly opens it.
     list.innerHTML=flagged.map(s=>{
       const examples=(s.maskedMatches||[]).map(m=>esc(m.value)).join(' · ') || (s.autoExcluded==='encrypted'?'Long encoded-looking values detected':'');
       const status=s.maskAction==='kept'?'<span class="mask-kept">Included in output</span>':'<span class="mask-pending">Excluded by default</span>';
