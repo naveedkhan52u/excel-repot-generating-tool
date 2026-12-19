@@ -182,28 +182,44 @@
     const chargeColumns=selections.filter(s=>{const h=normalizeHeader(s.original);if(h==='original shipping fee'&&hasShippingAfter)return false;return chargeHeaders.some(name=>h===name||h.includes(name));});
     const totalCommission=chargeColumns.reduce((sum,col)=>sum+filteredSourceRows.reduce((subtotal,row)=>{const raw=row[col.index];if(raw===null||raw===undefined||raw==='')return subtotal;const amount=typeof raw==='number'?raw:Number(String(raw).replace(/[^0-9.-]/g,''));return Number.isFinite(amount)?subtotal+Math.abs(amount):subtotal;},0),0);
     const totalAfterDeduction=totalRevenue-totalCommission;
-    const skuColumn=selections.find(s=>normalizeHeader(s.original)==='sku id'||normalizeHeader(s.original)==='product id');
-    const nameColumn=selections.find(s=>['product name','products name','sku name'].includes(normalizeHeader(s.original)));
-    const quantityColumn=selections.find(s=>normalizeHeader(s.original)==='quantity');
+    const findColumn=(aliases)=>selections.find(s=>aliases.includes(normalizeHeader(s.original)));
+    const skuColumn=findColumn(['sku id','product id','product sku id']);
+    const nameColumn=findColumn(['product name','products name','sku name','product title']);
+    const quantityColumn=findColumn(['quantity','sku quantity','product quantity']);
     const productGroups=new Map();
-    if(skuColumn&&priceColumn){
+    const parseAmount=value=>{
+      if(value===null||value===undefined||String(value).trim()==='')return null;
+      const amount=typeof value==='number'?value:Number(String(value).replace(/,/g,'').replace(/[^0-9.-]/g,''));
+      return Number.isFinite(amount)?amount:null;
+    };
+    if(skuColumn){
       filteredSourceRows.forEach(row=>{
-        const sku=String(row[skuColumn.index]??'').trim(); if(!sku)return;
+        const sku=String(row[skuColumn.index]??'').trim();
+        if(!sku)return;
         const name=nameColumn?String(row[nameColumn.index]??'').trim():'';
-        const qtyRaw=quantityColumn?Number(String(row[quantityColumn.index]??'1').replace(/[^0-9.-]/g,'')):1;
-        const qty=Number.isFinite(qtyRaw)&&qtyRaw>0?qtyRaw:1;
-        const priceRaw=row[priceColumn.index]; const unitPrice=typeof priceRaw==='number'?priceRaw:Number(String(priceRaw??'').replace(/[^0-9.-]/g,''));
-        if(!Number.isFinite(unitPrice))return;
-        const charges=chargeColumns.reduce((sum,col)=>{const raw=row[col.index];if(raw===null||raw===undefined||raw==='')return sum;const amount=typeof raw==='number'?raw:Number(String(raw).replace(/[^0-9.-]/g,''));return Number.isFinite(amount)?sum+Math.abs(amount):sum;},0);
-        const group=productGroups.get(sku)||{sku,name,charges:0,original:0,revenue:0,orders:0};
+        const qtyValue=quantityColumn?parseAmount(row[quantityColumn.index]):1;
+        const qty=qtyValue!==null&&qtyValue>0?qtyValue:1;
+        const unitPrice=priceColumn?parseAmount(row[priceColumn.index]):null;
+        const rowOriginal=unitPrice===null?0:unitPrice*qty;
+        const rowCharges=chargeColumns.reduce((sum,col)=>{
+          const amount=parseAmount(row[col.index]);
+          return sum+(amount===null?0:Math.abs(amount));
+        },0);
+        if(!productGroups.has(sku)){
+          productGroups.set(sku,{sku,name,charges:0,original:0,revenue:0,orders:0,pricedRows:0});
+        }
+        const group=productGroups.get(sku);
         if(!group.name&&name)group.name=name;
-        group.charges+=charges; group.original+=unitPrice*qty; group.revenue+=unitPrice*qty-charges; group.orders+=1;
-        productGroups.set(sku,group);
+        group.charges+=rowCharges;
+        group.original+=rowOriginal;
+        group.revenue+=rowOriginal-rowCharges;
+        group.orders+=1;
+        if(unitPrice!==null)group.pricedRows+=1;
       });
     }
     const productRows=[...productGroups.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.sku.localeCompare(b.sku));
-    $('productBreakdownBody').innerHTML=productRows.length?productRows.map(p=>'<tr><td>'+esc(p.sku)+'</td><td>'+esc(p.name||'—')+'</td><td>'+p.charges.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td>'+p.original.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td>'+p.revenue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td></tr>').join(''):'<tr><td colspan="5">Required columns not found. The report must contain SKU ID, Product Name and SKU Unit Original Price.</td></tr>';
-    $('productBreakdownInfo').textContent=productRows.length?productRows.length.toLocaleString()+' product ID(s) · totals include '+filteredSourceRows.length.toLocaleString()+' filtered order row(s)':'No product data available.';
+    $('productBreakdownBody').innerHTML=productRows.length?productRows.map(p=>'<tr><td>'+esc(p.sku)+'</td><td>'+esc(p.name||'—')+'</td><td>'+p.charges.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td>'+p.original.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td>'+p.revenue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td></tr>').join(''):'<tr><td colspan="5">No product IDs found in the filtered order rows. Check that the report contains a SKU ID or Product ID column.</td></tr>';
+    $('productBreakdownInfo').textContent=productRows.length?productRows.length.toLocaleString()+' unique product ID(s) · '+filteredSourceRows.length.toLocaleString()+' filtered order row(s) · each product calculated separately':'No product data available.';
     $('totalCommission').textContent='RM '+totalCommission.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
     $('totalAfterDeduction').textContent='RM '+totalAfterDeduction.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
     $('totalProfit').textContent='RM 0.00'; $('totalLoss').textContent='RM 0.00';
