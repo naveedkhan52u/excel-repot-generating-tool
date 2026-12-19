@@ -197,7 +197,7 @@
     reader.readAsArrayBuffer(file);
   }
   function populateSheetSelect(){ $('sheetSelect').innerHTML=workbook.SheetNames.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join(''); $('sheetSelect').value=activeSheet; $('sheetCount').textContent=`${workbook.SheetNames.length} found`; }
-  const DEFAULT_PREVIEW_COLUMNS = ['order id','order status','sku id','product name','products name','quantity','sku unit original price','order amount','created time','created date','created time/date','order created time'];
+  const DEFAULT_PREVIEW_COLUMNS = ['order id','sku id','product name','products name','quantity','sku unit original price','order amount','created time','created date','created time/date','order created time'];
   function normalizeHeader(value){return String(value??'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\\s+/g,' ');}
   function isDefaultPreviewColumn(header){
     const normalized=normalizeHeader(header);
