@@ -15,6 +15,7 @@
     @media(max-width:1050px){.layout>aside .panel-body{grid-template-columns:minmax(160px,1fr) minmax(150px,1fr)}.layout>aside .panel-body>:nth-child(1){grid-column:1;grid-row:1 / span 2}.layout>aside .panel-body>:nth-child(2){grid-column:1;grid-row:3}.layout>aside .panel-body>:nth-child(3){grid-column:2;grid-row:1}.layout>aside .panel-body>:nth-child(4){grid-column:2;grid-row:2}.layout>aside .panel-body>:nth-child(8){grid-column:1;grid-row:4}.layout>aside .panel-body>:nth-child(9),.layout>aside .panel-body>:nth-child(10),.layout>aside .panel-body>:nth-child(11){grid-column:2;grid-row:auto}.layout>aside .panel-body>:nth-child(12){grid-column:2;grid-row:auto}}@media(max-width:640px){.layout>aside .panel-body{grid-template-columns:minmax(0,1fr)}.layout>aside .panel-body>*{grid-column:1!important;grid-row:auto!important}.layout>aside .panel-body>:nth-child(1){min-height:135px}.layout>aside .panel-body>:nth-child(9),.layout>aside .panel-body>:nth-child(10),.layout>aside .panel-body>:nth-child(11){display:flex;margin:5px 0}}@media(max-width:1050px){.layout>aside .panel-body{grid-template-columns:repeat(2,minmax(0,1fr))}.layout>aside .panel-body>:nth-child(1){grid-column:1;grid-row:1 / span 2}.layout>aside .panel-body>:nth-child(2){grid-column:1;grid-row:3}.layout>aside .panel-body>:nth-child(3),.layout>aside .panel-body>:nth-child(4){grid-column:2}.layout>aside .panel-body>:nth-child(3){grid-row:1}.layout>aside .panel-body>:nth-child(4){grid-row:2}.layout>aside .panel-body>:nth-child(5),.layout>aside .panel-body>:nth-child(6),.layout>aside .panel-body>:nth-child(7){grid-column:1}.layout>aside .panel-body>:nth-child(5){grid-row:4}.layout>aside .panel-body>:nth-child(6){grid-row:5}.layout>aside .panel-body>:nth-child(7){grid-row:6}.layout>aside .panel-body>:nth-child(8),.layout>aside .panel-body>:nth-child(9),.layout>aside .panel-body>:nth-child(10),.layout>aside .panel-body>:nth-child(11),.layout>aside .panel-body>:nth-child(12){grid-column:2}.layout>aside .panel-body>:nth-child(8){grid-row:4}.layout>aside .panel-body>:nth-child(9){grid-row:5}.layout>aside .panel-body>:nth-child(10){grid-row:6}.layout>aside .panel-body>:nth-child(11){grid-row:7}.layout>aside .panel-body>:nth-child(12){grid-row:8}}@media(max-width:640px){.layout>aside .panel-body{grid-template-columns:minmax(0,1fr)}.layout>aside .panel-body>*{grid-column:1!important;grid-row:auto!important}.layout>aside .panel-body>:nth-child(1){min-height:170px}}@media(max-width:850px){.layout{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr 1fr}}
     @media(max-width:520px){.app{padding:18px 13px 35px}.top-note{display:none}.steps{gap:7px}.step{padding:9px;font-size:10px}.toolbar{align-items:flex-start;flex-direction:column}.toolbar-actions{width:100%}.toolbar-actions .btn{flex:1}.stats{gap:6px;padding:10px}.stat{padding:8px}.stat strong{font-size:14px}.summary-cards{grid-template-columns:1fr 1fr;gap:7px;padding:10px}.summary-cards .stat{min-height:100px;padding:11px}.summary-cards .stat strong{font-size:19px}.columns{grid-template-columns:1fr}.column-tools-top{align-items:flex-start;flex-direction:column}.search{max-width:none;width:100%}}
   
+.product-table-wrap{max-height:360px;margin:0 18px 0;border-radius:10px}.product-table-wrap table{min-width:760px;table-layout:auto}.product-table-wrap th{background:#e8effb}.product-table-wrap td:nth-child(3),.product-table-wrap td:nth-child(4),.product-table-wrap td:nth-child(5){text-align:right;font-variant-numeric:tabular-nums}.product-table-wrap td:last-child{font-weight:750;color:#087a55}.product-breakdown{margin-top:16px;overflow:hidden}
 /* Live Preview: clearer separation between column headings and cell values */
 .table-wrap{background:#fff;border:1px solid #e1e6ef;border-radius:0 0 12px 12px;overflow-y:auto}
 .table-wrap table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px}
@@ -69,6 +70,16 @@
           <div class="notice" id="warningNotice"></div>
         </div>
       </section>
+          <div class="product-breakdown panel" id="productBreakdownPanel">
+            <div class="panel-head"><h2>Product Revenue Breakdown</h2><p>Product-level totals based on the currently filtered order rows.</p></div>
+            <div class="table-wrap product-table-wrap" id="productTableWrap"><table><thead><tr><th>Product ID</th><th>Product Name</th><th>Total Charges Deducted (RM)</th><th>Original Price (RM)</th><th>Product Revenue (RM)</th></tr></thead><tbody id="productBreakdownBody"><tr><td colspan="5">Upload an order report to view product details.</td></tr></tbody></table></div>
+            <div class="table-foot"><span id="productBreakdownInfo">One row per Product ID.</span><span>Revenue = Original Price − Charges</span></div>
+          </div>
+          <section class="panel" id="productBreakdownSection" style="margin-top:16px">
+            <div class="panel-head"><h2>Product Revenue Breakdown</h2><p>Product-level totals based on the currently filtered order rows.</p></div>
+            <div class="table-wrap product-table-wrap" id="productTableWrap"><table><thead><tr><th>Product ID</th><th>Product Name</th><th>Total Charges Deducted (RM)</th><th>Original Price (RM)</th><th>Product Revenue (RM)</th></tr></thead><tbody id="productBreakdownBody"><tr><td colspan="5">Upload an order report to view product details.</td></tr></tbody></table></div>
+            <div class="table-foot"><span id="productBreakdownInfo">One row per Product ID.</span><span>Revenue = Original Price − Charges</span></div>
+          </section>
     </section>
     <div class="footer">ShopSheet · Your file is processed locally in your browser. It is not uploaded to a server.</div>
   </main>
@@ -175,6 +186,28 @@
     const chargeColumns=selections.filter(s=>{const h=normalizeHeader(s.original);if(h==='original shipping fee'&&hasShippingAfter)return false;return chargeHeaders.some(name=>h===name||h.includes(name));});
     const totalCommission=chargeColumns.reduce((sum,col)=>sum+filteredSourceRows.reduce((subtotal,row)=>{const raw=row[col.index];if(raw===null||raw===undefined||raw==='')return subtotal;const amount=typeof raw==='number'?raw:Number(String(raw).replace(/[^0-9.-]/g,''));return Number.isFinite(amount)?subtotal+Math.abs(amount):subtotal;},0),0);
     const totalAfterDeduction=totalRevenue-totalCommission;
+    const skuColumn=selections.find(s=>normalizeHeader(s.original)==='sku id'||normalizeHeader(s.original)==='product id');
+    const nameColumn=selections.find(s=>['product name','products name','sku name'].includes(normalizeHeader(s.original)));
+    const quantityColumn=selections.find(s=>normalizeHeader(s.original)==='quantity');
+    const productGroups=new Map();
+    if(skuColumn&&priceColumn){
+      filteredSourceRows.forEach(row=>{
+        const sku=String(row[skuColumn.index]??'').trim(); if(!sku)return;
+        const name=nameColumn?String(row[nameColumn.index]??'').trim():'';
+        const qtyRaw=quantityColumn?Number(String(row[quantityColumn.index]??'1').replace(/[^0-9.-]/g,'')):1;
+        const qty=Number.isFinite(qtyRaw)&&qtyRaw>0?qtyRaw:1;
+        const priceRaw=row[priceColumn.index]; const unitPrice=typeof priceRaw==='number'?priceRaw:Number(String(priceRaw??'').replace(/[^0-9.-]/g,''));
+        if(!Number.isFinite(unitPrice))return;
+        const charges=chargeColumns.reduce((sum,col)=>{const raw=row[col.index];if(raw===null||raw===undefined||raw==='')return sum;const amount=typeof raw==='number'?raw:Number(String(raw).replace(/[^0-9.-]/g,''));return Number.isFinite(amount)?sum+Math.abs(amount):sum;},0);
+        const group=productGroups.get(sku)||{sku,name,charges:0,original:0,revenue:0,orders:0};
+        if(!group.name&&name)group.name=name;
+        group.charges+=charges; group.original+=unitPrice*qty; group.revenue+=unitPrice*qty-charges; group.orders+=1;
+        productGroups.set(sku,group);
+      });
+    }
+    const productRows=[...productGroups.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.sku.localeCompare(b.sku));
+    $('productBreakdownBody').innerHTML=productRows.length?productRows.map(p=>'<tr><td>'+esc(p.sku)+'</td><td>'+esc(p.name||'—')+'</td><td>'+p.charges.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td>'+p.original.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td>'+p.revenue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td></tr>').join(''):'<tr><td colspan="5">Required columns not found. The report must contain SKU ID, Product Name and SKU Unit Original Price.</td></tr>';
+    $('productBreakdownInfo').textContent=productRows.length?productRows.length.toLocaleString()+' product ID(s) · totals include '+filteredSourceRows.length.toLocaleString()+' filtered order row(s)':'No product data available.';
     $('totalCommission').textContent='RM '+totalCommission.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
     $('totalAfterDeduction').textContent='RM '+totalAfterDeduction.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
     $('totalProfit').textContent='RM 0.00'; $('totalLoss').textContent='RM 0.00';
