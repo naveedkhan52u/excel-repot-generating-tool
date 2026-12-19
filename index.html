@@ -183,7 +183,10 @@
     const totalCommission=chargeColumns.reduce((sum,col)=>sum+filteredSourceRows.reduce((subtotal,row)=>{const raw=row[col.index];if(raw===null||raw===undefined||raw==='')return subtotal;const amount=typeof raw==='number'?raw:Number(String(raw).replace(/[^0-9.-]/g,''));return Number.isFinite(amount)?subtotal+Math.abs(amount):subtotal;},0),0);
     const totalAfterDeduction=totalRevenue-totalCommission;
     const findColumn=(aliases)=>selections.find(s=>aliases.includes(normalizeHeader(s.original)));
-    const skuColumn=findColumn(['sku id','product id','product sku id']);
+    // Prefer the actual Product ID column when the export contains both Product ID and SKU ID.
+    // SKU ID is used only as a fallback when Product ID is not present.
+    const productIdColumn=findColumn(['product id','product id number']);
+    const skuColumn=productIdColumn||findColumn(['sku id','product sku id']);
     const nameColumn=findColumn(['product name','products name','sku name','product title']);
     const quantityColumn=findColumn(['quantity','sku quantity','product quantity']);
     const productGroups=new Map();
