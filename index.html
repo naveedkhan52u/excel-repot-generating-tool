@@ -243,7 +243,7 @@
     const visibleRows=liveItems.map(item=>item.row);
     $('previewHead').innerHTML='<tr>'+chosen.map(s=>`<th>${esc(s.rename||s.original)}</th>`).join('')+'</tr>';
     const copyableHeaders=new Set(['order id','sku id','product name','products name']);
-    $('previewBody').innerHTML=visibleRows.slice(0,100).map(row=>'<tr>'+row.map((v,colIndex)=>{
+    $('previewBody').innerHTML=visibleRows.map(row=>'<tr>'+row.map((v,colIndex)=>{
       const full=v instanceof Date?v.toLocaleString():String(v??'');
       const header=normalizeHeader(chosen[colIndex].original);
       if(!copyableHeaders.has(header))return `<td title="${esc(full)}">${esc(full)}</td>`;
@@ -256,8 +256,8 @@
       catch(error){toast('Clipboard access failed. Use a secure browser connection.');}
     }));
     if(!chosen.length)$('previewBody').innerHTML='<tr><td style="color:#9aa2b2;padding:25px">Select at least one column to preview data.</td></tr>';
-    $('previewInfo').textContent=`Showing ${Math.min(visibleRows.length,100)} of ${visibleRows.length.toLocaleString()} matching rows`;
-    $('previewFoot').textContent=chosen.length?`Preview limited to first 100 matching rows. Download includes all ${rows.length.toLocaleString()} rows matching the date filter (search does not limit downloads).`:'Choose one or more columns.';
+    $('previewInfo').textContent=`Showing all ${visibleRows.length.toLocaleString()} matching rows`;
+    $('previewFoot').textContent=chosen.length?`All ${visibleRows.length.toLocaleString()} matching rows are displayed. Downloads include all ${rows.length.toLocaleString()} rows matching the date filter.`:'Choose one or more columns.';
     $('totalFoot').textContent=`${chosen.length} columns selected`;
     $('downloadBtn').disabled=!chosen.length; $('downloadPdfBtn').disabled=!chosen.length; $('saveTemplate').disabled=!chosen.length; renderMaskReview();
     const autoRemoved=selections.filter(s=>s.autoExcluded==='empty').length; const sensitiveExcluded=selections.filter(s=>s.isSensitive&&s.maskAction!=='kept').length; const notice=[]; if(autoRemoved)notice.push(`${autoRemoved} completely empty column(s) automatically excluded.`); if(sensitiveExcluded)notice.push(`${sensitiveExcluded} encrypted or masked column(s) are hidden and excluded by default. Open View Encrypted Info to review them.`); if(!chosen.length)notice.push('Select at least one column before downloading.'); if(rows.length<sourceRows.length)notice.push(`${(sourceRows.length-rows.length).toLocaleString()} rows will be excluded by your cleanup settings.`);
