@@ -79,10 +79,19 @@
           <div class="notice" id="warningNotice"></div>
         </div>
       </section>
+      <section class="panel" id="priceDatabasePanel" style="margin-top:18px">
+        <div class="panel-head"><h2>Product Price Database</h2><p>Upload your reference Excel/CSV file with Product ID, Product Name and Last Price. The database is saved in this browser for future sessions.</p></div>
+        <div class="panel-body" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <input id="priceDatabaseInput" type="file" accept=".xlsx,.xls,.csv" hidden />
+          <button class="btn btn-primary" id="uploadPriceDatabase">Upload / Replace Price Database</button>
+          <span id="priceDatabaseStatus" class="muted">No price database uploaded.</span>
+          <button class="btn btn-light" id="clearPriceDatabase" type="button" style="display:none">Remove database</button>
+        </div>
+      </section>
           <div class="product-breakdown panel" id="productBreakdownPanel">
             <div class="panel-head"><h2>Product Revenue Breakdown</h2><p>One row per product per order, calculated from the current Live Preview date filter.</p></div>
             <div class="product-search-row"><input class="field product-search" id="breakdownProductSearch" type="search" placeholder="Search by Product ID, Product Name or Order ID..." aria-label="Search Product Revenue Breakdown by Product ID, Product Name or Order ID"></div>
-            <div class="table-wrap product-table-wrap" id="productTableWrap"><table><thead><tr><th>Product ID</th><th>Product Name</th><th>Order ID</th><th>Total Charges Deducted (RM)</th><th>Original Price (RM)</th><th>Product Revenue (RM)</th></tr></thead><tbody id="productBreakdownBody"><tr><td colspan="6">Upload an order report to view product details.</td></tr></tbody></table></div>
+            <div class="table-wrap product-table-wrap" id="productTableWrap"><table><thead><tr><th>Product ID</th><th>Product Name</th><th>Order ID</th><th>Total Charges Deducted (RM)</th><th>Original Price (RM)</th><th>Product Revenue (RM)</th><th>Profit / Loss</th></tr></thead><tbody id="productBreakdownBody"><tr><td colspan="7">Upload an order report to view product details.</td></tr></tbody></table></div>
             <div class="table-foot"><span id="productBreakdownInfo">One row per product per order.</span><span>Product Revenue = Original Price − Total Charges</span></div>
           </div>
 
@@ -94,6 +103,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   let workbook = null, sourceRows = [], headers = [], selections = [], fileName = '', activeSheet = '';
+  let productPriceDatabase = loadPriceDatabase();
   const MAX_SIZE = 30 * 1024 * 1024;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const toast = message => { const el=$('toast'); el.textContent=message; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),2500); };
@@ -104,6 +114,35 @@
     if (typeof value === 'string' && $('trimValues').checked) return value.trim();
     return value;
   };
+  function loadPriceDatabase(){
+    try{const saved=JSON.parse(localStorage.getItem('shopsheet_product_price_database')||'null');return saved&&typeof saved==='object'&&saved.prices&&typeof saved.prices==='object'?saved:null;}catch{return null;}
+  }
+  function renderPriceDatabaseStatus(){
+    const status=$('priceDatabaseStatus');const clear=$('clearPriceDatabase');
+    if(productPriceDatabase){status.textContent=(productPriceDatabase.fileName||'Price database')+' · '+Object.keys(productPriceDatabase.prices).length.toLocaleString()+' Product IDs saved on this browser';clear.style.display='inline-flex';}
+    else{status.textContent='No price database uploaded.';clear.style.display='none';}
+  }
+  function parsePriceDatabase(file){
+    if(!file)return;if(file.size>MAX_SIZE){toast('Price database exceeds the 30 MB limit.');return;}
+    const ext=file.name.split('.').pop().toLowerCase();if(!['xlsx','xls','csv'].includes(ext)){toast('Upload an XLSX, XLS or CSV price database.');return;}
+    const reader=new FileReader();reader.onerror=()=>toast('Could not read the price database.');
+    reader.onload=e=>{try{
+      const wb=XLSX.read(e.target.result,{type:'array',cellDates:false});const ws=wb.Sheets[wb.SheetNames[0]];const matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:false});
+      if(!matrix.length)throw new Error('The price database is empty.');
+      const headers=matrix[0].map(v=>normalizeHeader(v));
+      const idIndex=headers.findIndex(h=>['product id','sku id','product sku id'].includes(h));
+      const nameIndex=headers.findIndex(h=>['product name','products name','sku name','product title'].includes(h));
+      const priceIndex=headers.findIndex(h=>['last price','price','last net price'].includes(h));
+      if(idIndex<0||priceIndex<0)throw new Error('Required columns not found. Include Product ID and Last Price. Product Name is recommended.');
+      const prices={};let skipped=0;
+      matrix.slice(1).forEach(row=>{const id=String(row[idIndex]??'').trim();const raw=row[priceIndex];const price=typeof raw==='number'?raw:Number(String(raw??'').replace(/,/g,'').replace(/[^0-9.-]/g,''));if(!id||raw===''||raw===null||raw===undefined||!Number.isFinite(price)){skipped++;return;}prices[id]={lastPrice:price,name:nameIndex>=0?String(row[nameIndex]??'').trim():''};});
+      if(!Object.keys(prices).length)throw new Error('No valid Product ID and Last Price records were found.');
+      const next={fileName:file.name,prices,updatedAt:new Date().toISOString()};
+      try{localStorage.setItem('shopsheet_product_price_database',JSON.stringify(next));}catch(error){throw new Error('Browser storage is full. The previous database was kept.');}
+      productPriceDatabase=next;renderPriceDatabaseStatus();if(sourceRows.length)renderPreview();toast('Price database saved: '+Object.keys(prices).length+' Product IDs'+(skipped?' · '+skipped+' invalid rows skipped':''));
+    }catch(error){console.error(error);toast(error.message||'Could not process price database.');}};
+    reader.readAsArrayBuffer(file);
+  }
   function detectEncryptedColumn(index){
     const values=sourceRows.map(row=>String(row[index]??'').trim()).filter(Boolean);
     if(!values.length)return 'empty';
@@ -237,7 +276,7 @@
     const productRows=[...productOrderGroups.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.sku.localeCompare(b.sku)||a.orderId.localeCompare(b.orderId));
     const breakdownQuery=String($('breakdownProductSearch')?.value||'').trim().toLowerCase();
     const visibleProductRows=productRows.filter(p=>!breakdownQuery||p.sku.toLowerCase().includes(breakdownQuery)||p.name.toLowerCase().includes(breakdownQuery)||p.orderId.toLowerCase().includes(breakdownQuery));
-    $('productBreakdownBody').innerHTML=visibleProductRows.length?visibleProductRows.map(p=>'<tr><td title="'+esc(p.sku)+'">'+esc(p.sku)+'</td><td title="'+esc(p.name||'—')+'">'+esc(p.name||'—')+'</td><td title="'+esc(p.orderId||'—')+'">'+esc(p.orderId||'—')+'</td><td title="'+esc(p.charges.toFixed(2))+'">'+p.charges.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td title="'+esc(p.original.toFixed(2))+'">'+p.original.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td title="'+esc(p.revenue.toFixed(2))+'">'+p.revenue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td></tr>').join(''):'<tr><td colspan="6">'+(productRows.length?'No product-order records match your search.':'No product IDs found in the filtered order rows. Check that the report contains a SKU ID or Product ID column.')+'</td></tr>';
+    $('productBreakdownBody').innerHTML=visibleProductRows.length?visibleProductRows.map(p=>{const reference=productPriceDatabase?.prices?.[p.sku];const status=reference?(p.revenue>=reference.lastPrice?'Profit':'Loss'):'Not Found';const statusStyle=status==='Profit'?'color:#087a55':status==='Loss'?'color:#c2414b':'color:#8a6470';return '<tr><td title="'+esc(p.sku)+'">'+esc(p.sku)+'</td><td title="'+esc(p.name||'—')+'">'+esc(p.name||'—')+'</td><td title="'+esc(p.orderId||'—')+'">'+esc(p.orderId||'—')+'</td><td title="'+esc(p.charges.toFixed(2))+'">'+p.charges.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td title="'+esc(p.original.toFixed(2))+'">'+p.original.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td title="'+esc(p.revenue.toFixed(2))+'">'+p.revenue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td style="font-weight:750;${statusStyle}" title="${reference?`Compared with RM ${reference.lastPrice.toFixed(2)}`:`Product ID not found in price database`}">${status}</td></tr>';}).join(''):'<tr><td colspan="7">'+(productRows.length?'No product-order records match your search.':'No product IDs found in the filtered order rows. Check that the report contains a SKU ID or Product ID column.')+'</td></tr>';
     const uniqueProductCount=new Set(productRows.map(p=>p.sku)).size;
     $('productBreakdownInfo').textContent=productRows.length?visibleProductRows.length.toLocaleString()+' of '+productRows.length.toLocaleString()+' product-order record(s) · '+uniqueProductCount.toLocaleString()+' unique product ID(s)':'No product data available.';
     $('totalCommission').textContent='RM '+totalCommission.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -308,6 +347,9 @@
   function removeCurrentFile(){workbook=null;sourceRows=[];headers=[];selections=[];fileName='';$('fileInput').value='';$('fileInfo').classList.remove('show');$('dropZone').style.display='block';$('workspace').classList.remove('show');$('emptyState').classList.remove('hidden');$('workspaceSubtitle').textContent='Upload a file to begin';$('sheetSelect').innerHTML='<option>Upload a workbook first</option>';setEnabled(['sheetSelect','resetSelection','selectAll','downloadBtn','downloadPdfBtn','saveTemplate','loadTemplate'],false);$('downloadBtn').disabled=true;$('downloadPdfBtn').disabled=true;$('saveTemplate').disabled=true;$('loadTemplate').disabled=!Object.keys(getTemplates()).length;document.querySelectorAll('.step').forEach((el,i)=>el.classList.toggle('active',i===0));}
   function getTemplates(){try{return JSON.parse(localStorage.getItem('shopsheet_templates')||'{}')}catch{return {}}}
   function refreshTemplates(){const t=getTemplates();$('templateSelect').innerHTML='<option value="">Choose a saved template</option>'+Object.keys(t).sort().map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');$('loadTemplate').disabled=!Object.keys(t).length;}
+  $('uploadPriceDatabase').addEventListener('click',()=>$('priceDatabaseInput').click());
+  $('priceDatabaseInput').addEventListener('change',e=>{parsePriceDatabase(e.target.files[0]);e.target.value='';});
+  $('clearPriceDatabase').addEventListener('click',()=>{localStorage.removeItem('shopsheet_product_price_database');productPriceDatabase=null;renderPriceDatabaseStatus();if(sourceRows.length)renderPreview();toast('Product price database removed from this browser.');});
   $('browseBtn').addEventListener('click',()=>$('fileInput').click()); $('fileInput').addEventListener('change',e=>activateFile(e.target.files[0])); $('removeFile').addEventListener('click',removeCurrentFile);
   ['dragenter','dragover'].forEach(ev=>$('dropZone').addEventListener(ev,e=>{e.preventDefault();$('dropZone').classList.add('drag')})); ['dragleave','drop'].forEach(ev=>$('dropZone').addEventListener(ev,e=>{e.preventDefault();$('dropZone').classList.remove('drag')})); $('dropZone').addEventListener('drop',e=>activateFile(e.dataTransfer.files[0]));
   $('toggleColumns').addEventListener('click',()=>{const open=!$('columnDropdown').classList.contains('show');$('columnDropdown').classList.toggle('show',open);$('toggleColumns').setAttribute('aria-expanded',String(open));}); $('toggleEncrypted').addEventListener('click',()=>{const open=!$('maskReview').classList.contains('show');$('maskReview').classList.toggle('show',open);$('toggleEncrypted').setAttribute('aria-expanded',String(open));}); $('closeEncrypted').addEventListener('click',()=>{$('maskReview').classList.remove('show');$('toggleEncrypted').setAttribute('aria-expanded','false');});
@@ -336,6 +378,7 @@
     }catch(error){console.error(error);toast('Could not generate PDF.');}finally{$('downloadPdfBtn').disabled=false;}
   });
   refreshTemplates();
+  renderPriceDatabaseStatus();
 })();
 </script>
 </body>
