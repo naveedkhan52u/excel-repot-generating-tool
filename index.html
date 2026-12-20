@@ -80,10 +80,10 @@
         </div>
       </section>
           <div class="product-breakdown panel" id="productBreakdownPanel">
-            <div class="panel-head"><h2>Product Revenue Breakdown</h2><p>One row per Product ID, calculated from all matching rows in the current Live Preview date filter.</p></div>
-            <div class="product-search-row"><input class="field product-search" id="breakdownProductSearch" type="search" placeholder="Search products by Product ID or Product Name..." aria-label="Search Product Revenue Breakdown by Product ID or Product Name"></div>
-            <div class="table-wrap product-table-wrap" id="productTableWrap"><table><thead><tr><th>Product ID</th><th>Product Name</th><th>Order ID(s)</th><th>Total Charges Deducted (RM)</th><th>Original Price (RM)</th><th>Product Revenue (RM)</th></tr></thead><tbody id="productBreakdownBody"><tr><td colspan="6">Upload an order report to view product details.</td></tr></tbody></table></div>
-            <div class="table-foot"><span id="productBreakdownInfo">One row per Product ID.</span><span>Product Revenue = Original Price − Total Charges</span></div>
+            <div class="panel-head"><h2>Product Revenue Breakdown</h2><p>One row per product per order, calculated from the current Live Preview date filter.</p></div>
+            <div class="product-search-row"><input class="field product-search" id="breakdownProductSearch" type="search" placeholder="Search by Product ID, Product Name or Order ID..." aria-label="Search Product Revenue Breakdown by Product ID, Product Name or Order ID"></div>
+            <div class="table-wrap product-table-wrap" id="productTableWrap"><table><thead><tr><th>Product ID</th><th>Product Name</th><th>Order ID</th><th>Total Charges Deducted (RM)</th><th>Original Price (RM)</th><th>Product Revenue (RM)</th></tr></thead><tbody id="productBreakdownBody"><tr><td colspan="6">Upload an order report to view product details.</td></tr></tbody></table></div>
+            <div class="table-foot"><span id="productBreakdownInfo">One row per product per order.</span><span>Product Revenue = Original Price − Total Charges</span></div>
           </div>
 
     </section>
@@ -200,17 +200,18 @@
     const nameColumn=findColumn(['product name','products name','sku name','product title']);
     const orderIdColumn=findColumn(['order id','order number','order no']);
     const quantityColumn=findColumn(['quantity','sku quantity','product quantity']);
-    const productGroups=new Map();
+    const productOrderGroups=new Map();
     const parseAmount=value=>{
       if(value===null||value===undefined||String(value).trim()==='')return null;
       const amount=typeof value==='number'?value:Number(String(value).replace(/,/g,'').replace(/[^0-9.-]/g,''));
       return Number.isFinite(amount)?amount:null;
     };
     if(skuColumn){
-      filteredSourceRows.forEach(row=>{
+      filteredSourceRows.forEach((row,rowIndex)=>{
         const sku=String(row[skuColumn.index]??'').trim();
         if(!sku)return;
         const name=nameColumn?String(row[nameColumn.index]??'').trim():'';
+        const orderId=orderIdColumn?String(row[orderIdColumn.index]??'').trim():'';
         const qtyValue=quantityColumn?parseAmount(row[quantityColumn.index]):1;
         const qty=qtyValue!==null&&qtyValue>0?qtyValue:1;
         const unitPrice=priceColumn?parseAmount(row[priceColumn.index]):null;
@@ -219,24 +220,26 @@
           const amount=parseAmount(row[col.index]);
           return sum+(amount===null?0:Math.abs(amount));
         },0);
-        if(!productGroups.has(sku)){
-          productGroups.set(sku,{sku,name,orderIds:new Set(),charges:0,original:0,revenue:0,orders:0,pricedRows:0});
+        // Combine repeated lines only when they belong to the same product and order.
+        // If an Order ID is missing, keep each source row separate.
+        const key=orderId?sku+'::'+orderId:sku+'::missing-order::'+rowIndex;
+        if(!productOrderGroups.has(key)){
+          productOrderGroups.set(key,{sku,name,orderId,charges:0,original:0,revenue:0,sourceRows:0});
         }
-        const group=productGroups.get(sku);
-        if(!group.name&&name)group.name=name;
-        if(orderIdColumn){const orderId=String(row[orderIdColumn.index]??'').trim();if(orderId)group.orderIds.add(orderId);}
-        group.charges+=rowCharges;
-        group.original+=rowOriginal;
-        group.revenue+=rowOriginal-rowCharges;
-        group.orders+=1;
-        if(unitPrice!==null)group.pricedRows+=1;
+        const item=productOrderGroups.get(key);
+        if(!item.name&&name)item.name=name;
+        item.charges+=rowCharges;
+        item.original+=rowOriginal;
+        item.revenue+=rowOriginal-rowCharges;
+        item.sourceRows+=1;
       });
     }
-    const productRows=[...productGroups.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.sku.localeCompare(b.sku));
+    const productRows=[...productOrderGroups.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.sku.localeCompare(b.sku)||a.orderId.localeCompare(b.orderId));
     const breakdownQuery=String($('breakdownProductSearch')?.value||'').trim().toLowerCase();
-    const visibleProductRows=productRows.filter(p=>!breakdownQuery||p.sku.toLowerCase().includes(breakdownQuery)||p.name.toLowerCase().includes(breakdownQuery));
-    $('productBreakdownBody').innerHTML=visibleProductRows.length?visibleProductRows.map(p=>{const orderIds=[...p.orderIds].join(', ')||'—';return '<tr><td title="'+esc(p.sku)+'">'+esc(p.sku)+'</td><td title="'+esc(p.name||'—')+'">'+esc(p.name||'—')+'</td><td title="'+esc(orderIds)+'">'+esc(orderIds)+'</td><td title="'+esc(p.charges.toFixed(2))+'">'+p.charges.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td title="'+esc(p.original.toFixed(2))+'">'+p.original.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td title="'+esc(p.revenue.toFixed(2))+'">'+p.revenue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td></tr>';}).join(''):'<tr><td colspan="6">'+(productRows.length?'No products match your search.':'No product IDs found in the filtered order rows. Check that the report contains a SKU ID or Product ID column.')+'</td></tr>';
-    $('productBreakdownInfo').textContent=productRows.length?visibleProductRows.length.toLocaleString()+' of '+productRows.length.toLocaleString()+' unique product ID(s) · '+filteredSourceRows.length.toLocaleString()+' filtered order row(s)':'No product data available.';
+    const visibleProductRows=productRows.filter(p=>!breakdownQuery||p.sku.toLowerCase().includes(breakdownQuery)||p.name.toLowerCase().includes(breakdownQuery)||p.orderId.toLowerCase().includes(breakdownQuery));
+    $('productBreakdownBody').innerHTML=visibleProductRows.length?visibleProductRows.map(p=>'<tr><td title="'+esc(p.sku)+'">'+esc(p.sku)+'</td><td title="'+esc(p.name||'—')+'">'+esc(p.name||'—')+'</td><td title="'+esc(p.orderId||'—')+'">'+esc(p.orderId||'—')+'</td><td title="'+esc(p.charges.toFixed(2))+'">'+p.charges.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td title="'+esc(p.original.toFixed(2))+'">'+p.original.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td title="'+esc(p.revenue.toFixed(2))+'">'+p.revenue.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</td></tr>').join(''):'<tr><td colspan="6">'+(productRows.length?'No product-order records match your search.':'No product IDs found in the filtered order rows. Check that the report contains a SKU ID or Product ID column.')+'</td></tr>';
+    const uniqueProductCount=new Set(productRows.map(p=>p.sku)).size;
+    $('productBreakdownInfo').textContent=productRows.length?visibleProductRows.length.toLocaleString()+' of '+productRows.length.toLocaleString()+' product-order record(s) · '+uniqueProductCount.toLocaleString()+' unique product ID(s)':'No product data available.';
     $('totalCommission').textContent='RM '+totalCommission.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
     $('totalAfterDeduction').textContent='RM '+totalAfterDeduction.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
     $('totalProfit').textContent='RM 0.00'; $('totalLoss').textContent='RM 0.00';
