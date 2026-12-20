@@ -288,7 +288,8 @@
     activeSheet=name; const sheet=workbook.Sheets[name]; const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:true,blankrows:false});
     if(!matrix.length){headers=[];sourceRows=[];selections=[];renderColumns();renderPreview();toast('This worksheet is empty.');return;}
     let headerRow=matrix[0]||[]; headers=headerRow.map((h,i)=>String(h??'').trim()||`Column ${i+1}`);
-    sourceRows=matrix.slice(1).filter(row=>row.some(v=>v!==''&&v!==null&&v!==undefined)).map(row=>headers.map((_,i)=>row[i]??''));
+    // Skip the first row immediately below the column headers: TikTok exports may place report metadata/text here rather than an actual order.
+    sourceRows=matrix.slice(2).filter(row=>row.some(v=>v!==''&&v!==null&&v!==undefined)).map(row=>headers.map((_,i)=>row[i]??''));
     selections=headers.map((h,i)=>{const autoExcluded=detectEncryptedColumn(i);const maskedMatches=findMaskedValues(i);const isSensitive=autoExcluded==='encrypted'||maskedMatches.length>0;return {index:i,original:h,rename:h,checked:isDefaultPreviewColumn(h)&&!isSensitive&&!autoExcluded,autoExcluded,maskedMatches,isSensitive,maskAction:'pending'};});
     renderColumns();renderPreview(); $('workspaceSubtitle').textContent=`${fileName} · ${name}`; $('sheetSelect').value=name;
   }
