@@ -17,6 +17,7 @@
   
 .product-search-row{padding:11px 18px;border-bottom:1px solid var(--line);background:#fbfcff}.product-search{width:100%;max-width:440px;padding:9px 11px;font-size:12px}.product-search:focus{border-color:#aaaaff;box-shadow:0 0 0 3px #ededff}.product-filter-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.product-status-filter{width:auto;min-width:190px;padding:9px 11px;font-size:12px}@media(max-width:600px){.product-search{max-width:none;flex:1 1 100%}.product-status-filter{width:100%}}
 .product-table-wrap{max-height:360px;margin:0 18px 0;border-radius:10px}.product-table-wrap table{min-width:760px;table-layout:auto}.product-table-wrap th{background:#e8effb}.product-table-wrap td:nth-child(3),.product-table-wrap td:nth-child(4),.product-table-wrap td:nth-child(5){text-align:right;font-variant-numeric:tabular-nums}.product-table-wrap td:last-child{font-weight:750;color:#087a55}.product-breakdown{margin-top:16px;overflow:hidden}
+.table-wrap th.serial-col,.table-wrap td.serial-col{width:48px;min-width:48px;max-width:48px;padding-left:7px;padding-right:7px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}.table-wrap th.serial-col{background:#e3eaf7;color:#40516d}.table-wrap td.serial-col{font-weight:700;color:#66738a;background:#f3f6fb}
 /* Live Preview: clearer separation between column headings and cell values */
 .table-wrap{background:#fff;border:1px solid #e1e6ef;border-radius:0 0 12px 12px;overflow-y:auto}
 .table-wrap table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px}
@@ -311,9 +312,9 @@
       return sku.includes(liveQuery)||name.includes(liveQuery);
     });
     const visibleRows=liveItems.map(item=>item.row);
-    $('previewHead').innerHTML='<tr>'+chosen.map(s=>`<th>${esc(s.rename||s.original)}</th>`).join('')+'</tr>';
+    $('previewHead').innerHTML='<tr><th class="serial-col">S#</th>'+chosen.map(s=>`<th>${esc(s.rename||s.original)}</th>`).join('')+'</tr>';
     const copyableHeaders=new Set(['order id','sku id','product name','products name']);
-    $('previewBody').innerHTML=visibleRows.map(row=>'<tr>'+row.map((v,colIndex)=>{
+    $('previewBody').innerHTML=visibleRows.map((row,rowIndex)=>'<tr><td class="serial-col">'+(rowIndex+1)+'</td>'+row.map((v,colIndex)=>{
       const full=v instanceof Date?v.toLocaleString():String(v??'');
       const header=normalizeHeader(chosen[colIndex].original);
       if(!copyableHeaders.has(header))return `<td title="${esc(full)}">${esc(full)}</td>`;
@@ -325,7 +326,7 @@
       try{await navigator.clipboard.writeText(button.dataset.copyValue||'');button.classList.add('copied');button.title='Copied';toast('Cell value copied.');setTimeout(()=>{button.classList.remove('copied');button.title='Copy full value';},1200);}
       catch(error){toast('Clipboard access failed. Use a secure browser connection.');}
     }));
-    if(!chosen.length)$('previewBody').innerHTML='<tr><td style="color:#9aa2b2;padding:25px">Select at least one column to preview data.</td></tr>';
+    if(!chosen.length)$('previewBody').innerHTML='<tr><td colspan="2" style="color:#9aa2b2;padding:25px">Select at least one column to preview data.</td></tr>';
     $('previewInfo').textContent=`Showing all ${visibleRows.length.toLocaleString()} matching rows`;
     $('previewFoot').textContent=chosen.length?`All ${visibleRows.length.toLocaleString()} matching rows are displayed. Downloads include all ${rows.length.toLocaleString()} rows matching the date filter.`:'Choose one or more columns.';
     $('totalFoot').textContent=`${chosen.length} columns selected`;
