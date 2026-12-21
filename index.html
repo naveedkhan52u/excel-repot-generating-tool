@@ -305,11 +305,13 @@
     const liveQuery=String($('liveProductSearch')?.value||'').trim().toLowerCase();
     const liveSkuColumn=selections.find(s=>['sku id','product id','product sku id'].includes(normalizeHeader(s.original)));
     const liveNameColumn=selections.find(s=>['product name','products name','sku name','product title'].includes(normalizeHeader(s.original)));
+    const liveOrderColumn=selections.find(s=>['order id','order number','order no','order reference','order reference number'].includes(normalizeHeader(s.original)));
     const liveItems=rows.map((row,index)=>({row,source:filteredSourceRows[index]})).filter(item=>{
       if(!liveQuery)return true;
       const sku=liveSkuColumn?String(item.source[liveSkuColumn.index]??'').toLowerCase():'';
       const name=liveNameColumn?String(item.source[liveNameColumn.index]??'').toLowerCase():'';
-      return sku.includes(liveQuery)||name.includes(liveQuery);
+      const order=liveOrderColumn?String(item.source[liveOrderColumn.index]??'').toLowerCase():'';
+      return sku.includes(liveQuery)||name.includes(liveQuery)||order.includes(liveQuery);
     });
     const visibleRows=liveItems.map(item=>item.row);
     $('previewHead').innerHTML='<tr><th class="serial-col">S#</th>'+chosen.map(s=>`<th>${esc(s.rename||s.original)}</th>`).join('')+'</tr>';
